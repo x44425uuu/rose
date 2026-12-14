@@ -1,0 +1,520 @@
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const RoseShop());
+}
+
+// 1. ข้อมูลสินค้า
+class Product {
+  final int id;
+  final String name;
+  final String category;
+  final double price;
+  final int stock;
+  final IconData icon;
+  final Color color;
+
+  const Product({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.price,
+    required this.stock,
+    required this.icon,
+    required this.color,
+  });
+}
+
+// 2. ข้อมูลร้านค้า
+class RoseShop extends StatelessWidget {
+  const RoseShop({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'ROSE SHOP',
+      theme: ThemeData(
+        primarySwatch: Colors.pink,
+        useMaterial3: true,
+      ),
+      home: const ShopPage(),
+    );
+  }
+}
+
+// 3. หน้าหลักเว็บไซต์
+class ShopPage extends StatefulWidget {
+  const ShopPage({super.key});
+
+  @override
+  State<ShopPage> createState() => _ShopPageState();
+}
+
+class _ShopPageState extends State<ShopPage> {
+
+  // รายการสินค้า
+  final List<Product> products = [
+    Product(
+      id: 1,
+      name: 'ลิปสติก',
+      category: 'เครื่องสำอาง',
+      price: 199,
+      stock: 20,
+      icon: Icons.brush,
+      color: Colors.pink,
+    ),
+    Product(
+      id: 2,
+      name: 'รองพื้น',
+      category: 'เครื่องสำอาง',
+      price: 350,
+      stock: 15,
+      icon: Icons.face,
+      color: Colors.orange,
+    ),
+    Product(
+      id: 3,
+      name: 'ที่เขียนคิ้ว',
+      category: 'เครื่องสำอาง',
+      price: 129,
+      stock: 25,
+      icon: Icons.edit,
+      color: Colors.brown,
+    ),
+    Product(
+      id: 4,
+      name: 'บลัชออน',
+      category: 'เครื่องสำอาง',
+      price: 189,
+      stock: 18,
+      icon: Icons.circle,
+      color: Colors.pinkAccent,
+    ),
+    Product(
+      id: 5,
+      name: 'หวี',
+      category: 'อุปกรณ์เสริมความงาม',
+      price: 89,
+      stock: 30,
+      icon: Icons.brush_outlined,
+      color: Colors.purple,
+    ),
+  ];
+
+  // ตะกร้าสินค้า
+  final Map<int, int> cart = {};
+
+  String selectedCategory = 'ทั้งหมด';
+  String searchText = '';
+
+  final List<String> categories = [
+    'ทั้งหมด',
+    'เครื่องสำอาง',
+    'อุปกรณ์เสริมความงาม',
+  ];
+
+  // 4. ค้นหาและกรองสินค้า
+  List<Product> get filteredProducts {
+    return products.where((product) {
+      final matchCategory =
+          selectedCategory == 'ทั้งหมด' ||
+          product.category == selectedCategory;
+
+      final matchSearch =
+          product.name.toLowerCase().contains(
+            searchText.toLowerCase(),
+          );
+
+      return matchCategory && matchSearch;
+    }).toList();
+  }
+
+  // 5. เพิ่มสินค้า
+  void addToCart(Product product) {
+    if ((cart[product.id] ?? 0) >= product.stock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('สินค้าในสต็อกไม่เพียงพอ'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      cart[product.id] = (cart[product.id] ?? 0) + 1;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('เพิ่ม ${product.name} แล้ว'),
+      ),
+    );
+  }
+
+  // 6. คำนวณจำนวนสินค้า
+  int get totalItems {
+    return cart.values.fold(
+      0,
+      (sum, quantity) => sum + quantity,
+    );
+  }
+
+  // 7. คำนวณราคาทั้งหมด
+  double get totalPrice {
+    double total = 0;
+
+    for (var product in products) {
+      total += product.price * (cart[product.id] ?? 0);
+    }
+
+    return total;
+  }
+
+  // 8. แสดงตะกร้าสินค้า
+  void showCart() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, updateDialog) {
+            final cartProducts = products.where(
+              (p) => (cart[p.id] ?? 0) > 0,
+            ).toList();
+
+            return AlertDialog(
+              title: const Text('🛒 ตะกร้าสินค้า'),
+              content: SizedBox(
+                width: 400,
+                height: MediaQuery.of(context).size.height * 0.45,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: cartProducts.isEmpty
+                          ? const Center(
+                              child: Text('ยังไม่มีสินค้าในตะกร้า'),
+                            )
+                          : ListView.builder(
+                              itemCount: cartProducts.length,
+                              itemBuilder: (context, index) {
+                                final product = cartProducts[index];
+                                final quantity =
+                                    cart[product.id] ?? 0;
+
+                                return ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(product.name),
+                                  subtitle: Text(
+                                    '${product.price.toStringAsFixed(0)} บาท',
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.remove),
+                                        onPressed: () {
+                                          setState(() {
+                                            if (quantity > 1) {
+                                              cart[product.id] =
+                                                  quantity - 1;
+                                            } else {
+                                              cart.remove(product.id);
+                                            }
+                                          });
+                                          updateDialog(() {});
+                                        },
+                                      ),
+                                      Text('$quantity'),
+                                      IconButton(
+                                        icon: const Icon(Icons.add),
+                                        onPressed: () {
+                                          if (quantity < product.stock) {
+                                            setState(() {
+                                              cart[product.id] =
+                                                  quantity + 1;
+                                            });
+                                            updateDialog(() {});
+                                          }
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                    const Divider(),
+                    Text(
+                      'รวม ${totalPrice.toStringAsFixed(2)} บาท',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.pink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () =>
+                      Navigator.pop(dialogContext),
+                  child: const Text('ปิด'),
+                ),
+                ElevatedButton(
+                  onPressed: cart.isEmpty
+                      ? null
+                      : () {
+                          Navigator.pop(dialogContext);
+
+                          setState(() {
+                            cart.clear();
+                          });
+
+                          ScaffoldMessenger.of(this.context)
+                              .showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'สั่งซื้อสินค้าจำลองเรียบร้อยแล้ว',
+                              ),
+                            ),
+                          );
+                        },
+                  child: const Text('ยืนยันสั่งซื้อ'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // 9. แสดงหน้าเว็บไซต์
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFFF5F7),
+
+      // แถบเมนูด้านบน
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFAD1457),
+        foregroundColor: Colors.white,
+        title: const Text(
+          'ROSE SHOP',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: showCart,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(
+                  Icons.shopping_cart,
+                  size: 28,
+                ),
+                if (totalItems > 0)
+                  Positioned(
+                    right: -8,
+                    top: -8,
+                    child: CircleAvatar(
+                      radius: 9,
+                      backgroundColor: Colors.red,
+                      child: Text(
+                        '$totalItems',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+      ),
+
+      body: Column(
+        children: [
+
+          // แบนเนอร์
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            color: const Color(0xFFE91E63),
+            child: const Column(
+              children: [
+                Text(
+                  'ยินดีต้อนรับสู่ ROSE SHOP',
+                  style: TextStyle(
+                    fontSize: 22,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'จำหน่ายเครื่องสำอางและอุปกรณ์เสริมความงาม',
+                  style: TextStyle(
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // ช่องค้นหา
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: 'ค้นหาสินค้า...',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              onChanged: (value) {
+                setState(() {
+                  searchText = value;
+                });
+              },
+            ),
+          ),
+
+          // หมวดหมู่สินค้า
+          SizedBox(
+            height: 50,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+              ),
+              itemCount: categories.length,
+              itemBuilder: (context, index) {
+                final category = categories[index];
+
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(category),
+                    selected: selectedCategory == category,
+                    onSelected: (selected) {
+                      setState(() {
+                        selectedCategory = category;
+                      });
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+
+          // รายการสินค้า
+          Expanded(
+            child: filteredProducts.isEmpty
+                ? const Center(
+                    child: Text(
+                      'ไม่พบสินค้า',
+                      style: TextStyle(fontSize: 18),
+                    ),
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.all(12),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 0.75,
+                    ),
+                    itemCount: filteredProducts.length,
+                    itemBuilder: (context, index) {
+                      final product = filteredProducts[index];
+
+                      return Card(
+                        color: Colors.white,
+                        elevation: 3,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            mainAxisAlignment:
+                                MainAxisAlignment.spaceBetween,
+                            children: [
+                              Icon(
+                                product.icon,
+                                size: 55,
+                                color: product.color,
+                              ),
+                              Text(
+                                product.name,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              Text(
+                                product.category,
+                                style: const TextStyle(
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              Text(
+                                '${product.price.toStringAsFixed(0)} บาท',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  color: Colors.pink,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                'คงเหลือ ${product.stock - (cart[product.id] ?? 0)} ชิ้น',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                ),
+                              ),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  onPressed:
+                                      (cart[product.id] ?? 0) >=
+                                              product.stock
+                                          ? null
+                                          : () => addToCart(product),
+                                  icon: const Icon(
+                                    Icons.add_shopping_cart,
+                                    size: 18,
+                                  ),
+                                  label: const Text('เพิ่มลงตะกร้า'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.pink,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
